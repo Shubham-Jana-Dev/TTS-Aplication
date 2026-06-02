@@ -1,46 +1,49 @@
-//
-//  AudioController.mm
-//  
-//
-//  Created by Shubham Jana on 02/06/26.
-//
-
-// AudioController.mm
 #import <AVFoundation/AVFoundation.h>
 #include <iostream>
 
-class TTSController {
+class LocalTTSController {
 private:
     AVSpeechSynthesizer* synthesizer;
-    bool isPaused;
 
 public:
-    TTSController() {
+    LocalTTSController() {
         synthesizer = [[AVSpeechSynthesizer alloc] init];
-        isPaused = false;
     }
 
-    void handlePlayPause(const std::string& text) {
-        if ([synthesizer isSpeaking]) {
-            if (isPaused) {
-                [synthesizer continueSpeaking];
-                isPaused = false;
-                std::cout << "Resumed..." << std::endl;
-            } else {
-                // Pauses instantly at the next word boundary
-                [synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryImmediate];
-                isPaused = true;
-                std::cout << "Paused..." << std::endl;
-            }
-        } else {
-            // Start speaking from scratch
-            NSString* nsText = [NSString stringWithUTF8String:text.c_str()];
-            AVSpeechUtterance* utterance = [AVSpeechUtterance speechUtteranceWithString:nsText];
-            utterance.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"];
-            
-            [synthesizer speakUtterance:utterance];
-            isPaused = false;
-            std::cout << "Speaking..." << std::endl;
+    void speakWithSiri(const std::string& text) {
+        NSString* nsText = [NSString stringWithUTF8String:text.c_str()];
+        AVSpeechUtterance* utterance = [AVSpeechUtterance speechUtteranceWithString:nsText];
+        
+        // --- THE GOLDEN TICKET ---
+        // Since this runs in an App Bundle, macOS allows access to the premium Siri voice!
+        // We look for any available premium voice on the system.
+        AVSpeechSynthesisVoice* siriVoice = [AVSpeechSynthesisVoice voiceWithIdentifier:@" "];
+        
+        if (siriVoice == nil) {
+            // Fallback to standard Samantha if Siri premium path varies
+            siriVoice = [AVSpeechSynthesisVoice voiceWithIdentifier:@" "];
         }
+        
+        utterance.voice = siriVoice;
+        utterance.rate = 0.50; // Perfect human speed inside an app bundle
+        
+        [synthesizer speakUtterance:utterance];
     }
-};       
+};
+int main() {
+    TTSController tts;
+
+    std::cout << "--- Starting local M1 Mac TTS Engine ---" << std::endl;
+
+    std::string sampleText = "Hello Shubham! We have updated the voice profiles using your system identifiers. How does this cadence sound to you?";
+    tts.handlePlayPause(sampleText);
+
+    // Keep the audio thread alive for 6 seconds to let it speak completely
+    struct timespec delay;
+    delay.tv_sec = 10;
+    delay.tv_nsec = 0;
+    nanosleep(&delay, NULL);
+
+    std::cout << "Done speaking!" << std::endl;
+    return 0;
+}
